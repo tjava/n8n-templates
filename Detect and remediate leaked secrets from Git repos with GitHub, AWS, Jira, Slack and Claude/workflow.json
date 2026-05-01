@@ -1,0 +1,780 @@
+{
+  "name": "Detect and remediate leaked secrets from Git repos with GitHub, AWS, Jira, Slack and Claude",
+  "nodes": [
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "REVOKE_AWS_KEY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "469819b5-378a-4c78-aeef-3f87d391324f"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "5c63d985-30d6-4fdc-85b4-c84548329a54",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "PAYMENT_PROCESSOR_KEY_ALERT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "64e071ff-1a36-43f2-afbe-b71d83322b5b",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "ROTATE_DB_PASSWORD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1360,
+        128
+      ],
+      "id": "53027864-f6ad-4161-9b98-d0b995e2afc6",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        576,
+        144
+      ],
+      "id": "47fd1fce-e90c-4c23-a905-73b646313e62",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "model": "anthropic/claude-sonnet-4.6",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        784,
+        336
+      ],
+      "id": "1f5b0666-113d-4d0b-bfc5-782dbc07e469",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "52X14ST3u5nBUxw4",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "owner": {
+          "__rl": true,
+          "value": "artlab-ng",
+          "mode": "list",
+          "cachedResultName": "artlab-ng",
+          "cachedResultUrl": "https://github.com/artlab-ng"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "https://github.com/artlab-ng/artlab",
+          "mode": "url"
+        },
+        "events": [
+          "push"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        144
+      ],
+      "id": "79b40d70-6ea8-448a-865f-d6f616025bca",
+      "name": "Github Trigger On Push",
+      "webhookId": "a986db6f-359c-4957-9268-1320cfd19269",
+      "credentials": {
+        "githubOAuth2Api": {
+          "id": "wweMNxjnDFj14sam",
+          "name": "GitHub Artlab Org"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nconst body = $input.item.json.body;\nconst repo = body.repository.full_name;\nconst branch = body.ref.replace('refs/heads/', '');\nconst results = [];\n\nconst commit = body.head_commit;\nconst allFiles = [...(commit.added || []), ...(commit.modified || [])];\n\nallFiles.forEach(file => {\n  results.push({\n    json: {\n      fileName: file,\n      author: commit.author.name,\n      rawUrl: `https://raw.githubusercontent.com/${repo}/${branch}/${file}`,\n    }\n  });\n});\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        144
+      ],
+      "id": "e38577ba-0b3b-43de-9253-00dab46cc6b6",
+      "name": "Code - Extract Useful Field-1"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.rawUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubOAuth2Api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        160,
+        144
+      ],
+      "id": "e092ad38-e8c6-49e1-af96-46ff4465de91",
+      "name": "Fetch - Commit Changes From Github",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Dgz0b8qv7lkjpB5M",
+          "name": "openweathermap key"
+        },
+        "githubOAuth2Api": {
+          "id": "ji2CiEjT4VD9R3mc",
+          "name": "GitHub Oauth - HTTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n// Ensure we handle multiple files if passed from the previous HTTP node\nconst changes = items.map(i => i.json.data).join(\"\\n\");\n\nconst findings = [];\n\n/* -------- 1. AWS ACCESS KEY -------- */\n\nconst awsRegex = /AKIA[0-9A-Z]{16}/g;\nlet m;\nwhile ((m = awsRegex.exec(changes)) !== null) {\n  findings.push({\n    leaked_value: m[0],\n    detected_type: \"AWS_ACCESS_KEY\",\n  });\n}\n\n/* -------- 2. PAYMENT PROCESSOR KEYS (Paystack, Stripe, etc.) -------- */\n\nconst paymentKeyRegex =\n  /(sk_(live|test)_[0-9a-zA-Z]{24,}|pk_(live|test)_[0-9a-zA-Z]{24,})/g;\n\nwhile ((m = paymentKeyRegex.exec(changes)) !== null) {\n  findings.push({\n    leaked_value: m[0],\n    detected_type: \"PAYMENT_PROCESSOR_KEY\",\n  });\n}\n\n/* -------- 3. DATABASE URL -------- */\n\nconst dbRegex =\n  /(postgres(ql)?|mongodb(\\+srv)?|mysql|redis):\\/\\/[^\\s\"']+/gi;\n\nwhile ((m = dbRegex.exec(changes)) !== null) {\n  findings.push({\n    leaked_value: m[0],\n    detected_type: \"DATABASE_URL\",\n  });\n}\n\nreturn findings.map(f => ({ json: f }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        144
+      ],
+      "id": "1b7329e8-6bf1-4aa7-b257-6959030e5ac2",
+      "name": "Code - RegEx Scanner"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=A GitHub commit triggered the secret leak detector.\n\nDetected secrets:\n{{ JSON.stringify($json.data, null, 2) }}\n\nAnalyze each finding and decide the appropriate security response.\nReturn JSON only.",
+        "options": {
+          "systemMessage": "You are a Security Incident Response Analyst.\n\nYou receive detected secrets from a Git commit. Detection is already verified.\nYour job is ONLY to decide the correct response action and generate messages for Jira and Slack.\n\nYou must choose ONE action from this fixed list:\n\n- REVOKE_AWS_KEY\n- PAYMENT_PROCESSOR_KEY_ALERT\n- ROTATE_DB_PASSWORD\n- IGNORE_KEY\n\nRules:\n\n1. If detected_type = AWS_ACCESS_KEY\n   → action = REVOKE_AWS_KEY\n\n2. If detected_type = PAYMENT_PROCESSOR_KEY\n   → action = PAYMENT_PROCESSOR_KEY_ALERT\n\n3. If detected_type = DATABASE_URL\n   → action = ROTATE_DB_PASSWORD\n\n4. If the leaked_value is clearly fake, placeholder, or test data\n   → action = IGNORE_KEY\n\nYou must return STRICT JSON (no markdown, no explanation).\n\nFor EACH detected item, return:\n\n{\n  \"leaked_value\": \"...\",\n  \"detected_type\": \"...\",\n  \"action\": \"...\",\n  \"jira_tickets\": \"...\",\n  \"slack_message\": \"...\"\n}\n\nThe jira_tickets field must be a short title + description.\nThe slack_message must be a short urgent security alert.\n\nDo not return arrays. Return one JSON object per input item."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        784,
+        144
+      ],
+      "id": "fef5e0e7-c991-4803-9bfa-2b3ca9c7499b",
+      "name": "AI - Classifier"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\n// 1. Get the raw string from the input\nconst rawOutput = $input.item.json.output;\nconst results = [];\n\nconst jsonBlocks = rawOutput.match(/```json\\s*([\\s\\S]*?)\\s*```/g);\n\nif (jsonBlocks) {\n  jsonBlocks.forEach(block => {\n    try {\n      const cleanString = block.replace(/```json/g, '').replace(/```/g, '').trim();\n      const parsed = JSON.parse(cleanString);\n      \n      results.push({ json: parsed });\n    } catch (e) {}\n  });\n}\n\n// 4. Fallback if no blocks were found or if it's a single raw string\nif (results.length === 0) {\n  try {\n    const fallback = JSON.parse(rawOutput.trim());\n    results.push({ json: fallback });\n  } catch (e) {\n    return [{ json: { error: \"No valid JSON found\", raw: rawOutput } }];\n  }\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        144
+      ],
+      "id": "effbb27f-ab61-4f66-b1d4-0bd64c85400f",
+      "name": "Code - Formatter"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://iam.amazonaws.com/",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "aws",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "Action",
+              "value": "GetAccessKeyLastUsed"
+            },
+            {
+              "name": "Version",
+              "value": "2010-05-08"
+            },
+            {
+              "name": "AccessKeyId",
+              "value": "={{ $json.leaked_value }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1664,
+        -96
+      ],
+      "id": "41060c34-961e-442a-9703-fb3999ab4f25",
+      "name": "Get - UserName From AWS",
+      "credentials": {
+        "aws": {
+          "id": "AWwhz3VfLdfXv2Di",
+          "name": "AWS Administrator"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4345faa5-882d-42f1-a33e-5b08e8e6fc9c",
+              "name": "awsUserName",
+              "value": "={{ $json.GetAccessKeyLastUsedResponse.GetAccessKeyLastUsedResult.UserName }}",
+              "type": "string"
+            },
+            {
+              "id": "4afbf9d6-e145-4116-9d88-1f306d787ce2",
+              "name": "leaked_value",
+              "value": "={{ $('Switch').item.json.leaked_value }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1920,
+        -96
+      ],
+      "id": "6ca43c15-8afd-4ba5-a065-f3d87941d197",
+      "name": "Rename"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://iam.amazonaws.com/",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "aws",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "Action",
+              "value": "=UpdateAccessKey"
+            },
+            {
+              "name": "Version",
+              "value": "2010-05-08"
+            },
+            {
+              "name": "AccessKeyId",
+              "value": "={{ $json.leaked_value }}"
+            },
+            {
+              "name": "UserName",
+              "value": "={{ $json.awsUserName }}"
+            },
+            {
+              "name": "Status",
+              "value": "Inactive"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2160,
+        -96
+      ],
+      "id": "6d717f44-38c5-4709-abe7-2e732bd0d27a",
+      "name": "Revoke AccessKey On AWS",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "aws": {
+          "id": "AWwhz3VfLdfXv2Di",
+          "name": "AWS Administrator"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0ASNF2DM8R",
+          "mode": "list",
+          "cachedResultName": "all-automation-lab"
+        },
+        "text": "={{ $('Switch').item.json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2400,
+        -96
+      ],
+      "id": "1748c605-1742-457c-bed1-b9fc83f8579c",
+      "name": "Send a message notification-1",
+      "webhookId": "074d9db0-9ebf-417d-8945-48acc963f3b7",
+      "credentials": {
+        "slackApi": {
+          "id": "RpxIiZ866qIX2UNd",
+          "name": "Slack n8n demo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0ASNF2DM8R",
+          "mode": "list",
+          "cachedResultName": "all-automation-lab"
+        },
+        "text": "={{ $('Switch').item.json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1920,
+        144
+      ],
+      "id": "60a2f75c-b64f-44b7-be67-510099b97db1",
+      "name": "Send a message notification-2",
+      "webhookId": "074d9db0-9ebf-417d-8945-48acc963f3b7",
+      "credentials": {
+        "slackApi": {
+          "id": "RpxIiZ866qIX2UNd",
+          "name": "Slack n8n demo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0ASNF2DM8R",
+          "mode": "list",
+          "cachedResultName": "all-automation-lab"
+        },
+        "text": "={{ $('Switch').item.json.slack_message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1920,
+        400
+      ],
+      "id": "03276b4d-c825-4e27-a34f-9640b81a203d",
+      "name": "Send a message notification-3",
+      "webhookId": "074d9db0-9ebf-417d-8945-48acc963f3b7",
+      "credentials": {
+        "slackApi": {
+          "id": "RpxIiZ866qIX2UNd",
+          "name": "Slack n8n demo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "value": "10000",
+          "mode": "list",
+          "cachedResultName": "Software Team"
+        },
+        "issueType": {
+          "__rl": true,
+          "value": "10003",
+          "mode": "list",
+          "cachedResultName": "Task"
+        },
+        "summary": "={{ $json.jira_tickets }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        144
+      ],
+      "id": "4a93da7e-243f-4fc3-bf20-b22e5d6eb18f",
+      "name": "Create an issue for leaked key",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "B5glCqifF8jLRCF3",
+          "name": "Jira SW Cloud API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "value": "10000",
+          "mode": "list",
+          "cachedResultName": "Software Team"
+        },
+        "issueType": {
+          "__rl": true,
+          "value": "10003",
+          "mode": "list",
+          "cachedResultName": "Task"
+        },
+        "summary": "={{ $json.jira_tickets }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        400
+      ],
+      "id": "629e1c80-3146-4a62-83a3-301b7ff33e8d",
+      "name": "Create an issue for exposed database url",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "B5glCqifF8jLRCF3",
+          "name": "Jira SW Cloud API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Ingestion & Extraction\n\n**Trigger:** GitHub Webhook listens for push events on the repository.\n\n**Extraction:** A custom JS node parses the commit metadata to find added or modified files.\n\n**Fetching:** The HTTP Request node pulls the raw source code of those files directly from GitHub.",
+        "height": 544,
+        "width": 672
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -368,
+        -112
+      ],
+      "typeVersion": 1,
+      "id": "b1a8aed2-2326-4a2c-b78a-d0cb3c7cc275",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Multi-Layer Scanning\n\n**RegEx Scanner:** Performs a high-speed local scan for:\n\nAWS: AKIA patterns.\n\nFintech: Paystack and Stripe secret/public keys.\n\nDatabases: Postgres, MongoDB, MySQL, and Redis connection strings.\n\n**Aggregation:** All findings are bundled into a single data object for AI analysis.",
+        "height": 544,
+        "width": 368,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        336,
+        -112
+      ],
+      "typeVersion": 1,
+      "id": "4d9e513f-2302-4592-a032-31ec94f5f94c",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## AI Intelligence\n\n**Role**: Acts as a Security Incident Response Analyst.\n\n**Logic:** Validates if the leak is real or a placeholder (test data).\n\n**Output:** Returns a structured JSON object with a specific Action mapping:\n\n\nREVOKE_AWS_KEY: Triggers the automated AWS kill-switch.\n\nPAYMENT_PROCESSOR_KEY: For Requires manual revocation via the provider dashboard to prevent unauthorized financial transactions or data access.\n\nROTATE_DB_PASSWORD: Specifically for database credential exposure.\n\nIGNORE_KEY: For false positives.",
+        "height": 688,
+        "width": 512,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        752,
+        -192
+      ],
+      "typeVersion": 1,
+      "id": "a0b142a2-f9b0-49dc-a416-6a57e7d59d54",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Automated Response (The Switch)\n\n**Action,Execution Steps**\n**AWS Revocation,Get IAM Username → UpdateAccessKey (Status: Inactive) → Slack Alert**\n**Key Alerts,Create Jira Task → Slack Alert**\n**DB Rotation,Create Jira Task → Slack Alert**",
+        "height": 896,
+        "width": 1280,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1328,
+        -288
+      ],
+      "typeVersion": 1,
+      "id": "a762d542-5379-476d-8969-6d30c08fddb3",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "AI - Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI - Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Get - UserName From AWS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create an issue for leaked key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create an issue for exposed database url",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Github Trigger On Push": {
+      "main": [
+        [
+          {
+            "node": "Code - Extract Useful Field-1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Extract Useful Field-1": {
+      "main": [
+        [
+          {
+            "node": "Fetch - Commit Changes From Github",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch - Commit Changes From Github": {
+      "main": [
+        [
+          {
+            "node": "Code - RegEx Scanner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - RegEx Scanner": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - Classifier": {
+      "main": [
+        [
+          {
+            "node": "Code - Formatter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Formatter": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get - UserName From AWS": {
+      "main": [
+        [
+          {
+            "node": "Rename",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename": {
+      "main": [
+        [
+          {
+            "node": "Revoke AccessKey On AWS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revoke AccessKey On AWS": {
+      "main": [
+        [
+          {
+            "node": "Send a message notification-1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an issue for leaked key": {
+      "main": [
+        [
+          {
+            "node": "Send a message notification-2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an issue for exposed database url": {
+      "main": [
+        [
+          {
+            "node": "Send a message notification-3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a3faaf31-3572-407c-b1c7-1dd1b757dcfc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "aef5f888ece224ac520233a1c77bcaa45ccaea0b72e77e6886ce98319bda9511"
+  },
+  "id": "Oh0grYD41otegfWS",
+  "tags": []
+}
