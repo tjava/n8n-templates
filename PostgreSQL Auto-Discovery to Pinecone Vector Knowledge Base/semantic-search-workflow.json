@@ -1,0 +1,255 @@
+{
+  "name": "Pinecone Semantic Search API for PostgreSQL Knowledge Base (Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Pinecone Semantic Search API\n\nPOST a natural-language query to the webhook. The workflow embeds the query with Gemini, searches Pinecone, and returns the matching PostgreSQL row references and metadata.\n\nExample body: { \"query\": \"Why are customer payments failing?\" }",
+        "height": 260,
+        "width": 520,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -360
+      ],
+      "id": "search-note-overview",
+      "name": "Overview"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pinecone-postgres-semantic-search",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -760,
+        0
+      ],
+      "id": "search-webhook",
+      "name": "Search Webhook",
+      "webhookId": "pinecone-postgres-semantic-search"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "geminiEmbeddingModel",
+              "name": "geminiEmbeddingModel",
+              "value": "gemini-embedding-001",
+              "type": "string"
+            },
+            {
+              "id": "geminiOutputDimensionality",
+              "name": "geminiOutputDimensionality",
+              "value": 1536,
+              "type": "number"
+            },
+            {
+              "id": "pineconeIndexHost",
+              "name": "pineconeIndexHost",
+              "value": "YOUR_INDEX_HOST.pinecone.io",
+              "type": "string"
+            },
+            {
+              "id": "pineconeNamespace",
+              "name": "pineconeNamespace",
+              "value": "postgres-public.tickets",
+              "type": "string"
+            },
+            {
+              "id": "topK",
+              "name": "topK",
+              "value": 5,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -500,
+        0
+      ],
+      "id": "search-configuration",
+      "name": "Search Configuration"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ \"https://generativelanguage.googleapis.com/v1beta/models/\" + $(\"Search Configuration\").first().json.geminiEmbeddingModel.replace(/^models\\//, \"\") + \":embedContent\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: \"models/\" + $(\"Search Configuration\").first().json.geminiEmbeddingModel.replace(/^models\\//, \"\"), content: { parts: [{ text: $json.body.query || $json.body.q || \"\" }] }, taskType: \"RETRIEVAL_QUERY\", outputDimensionality: $(\"Search Configuration\").first().json.geminiOutputDimensionality } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "generate-gemini-query-embedding",
+      "name": "Generate Gemini Query Embedding",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_GEMINI_HEADER_AUTH_ID",
+          "name": "Gemini x-goog-api-key Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Search Configuration').first().json;\nconst embedding = $input.first().json?.embedding?.values;\nconst requestBody = $('Search Webhook').first().json.body || {};\nconst query = requestBody.query || requestBody.q || '';\nif (!query) return [{ json: { error: 'Missing query. Send JSON like { \"query\": \"Why are customer payments failing?\" }' } }];\nreturn [{ json: { query, pineconeIndexHost: config.pineconeIndexHost, namespace: requestBody.namespace || config.pineconeNamespace, topK: Number(requestBody.topK || config.topK || 5), vector: embedding } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20,
+        0
+      ],
+      "id": "prepare-pinecone-query",
+      "name": "Prepare Pinecone Query"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ \"https://\" + $json.pineconeIndexHost + \"/query\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { namespace: $json.namespace, vector: $json.vector, topK: $json.topK, includeMetadata: true, includeValues: false } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        0
+      ],
+      "id": "query-pinecone",
+      "name": "Query Pinecone",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_PINECONE_HEADER_AUTH_ID",
+          "name": "Pinecone Api-Key Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pineconeResponse = $input.first().json;\nconst request = $('Prepare Pinecone Query').first().json;\nconst matches = (pineconeResponse.matches || []).map(match => ({ id: match.id, score: match.score, metadata: match.metadata || {}, source: match.metadata?.source, schema: match.metadata?.schema, table: match.metadata?.table, primary_key: match.metadata?.primary_key, primary_key_value: match.metadata?.primary_key_value, updated_at: match.metadata?.updated_at }));\nreturn [{ json: { query: request.query, namespace: request.namespace, topK: request.topK, matchCount: matches.length, matches } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        0
+      ],
+      "id": "format-search-results",
+      "name": "Format Search Results"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        840,
+        0
+      ],
+      "id": "respond-to-webhook",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "connections": {
+    "Search Webhook": {
+      "main": [
+        [
+          {
+            "node": "Search Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Configuration": {
+      "main": [
+        [
+          {
+            "node": "Generate Gemini Query Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Pinecone Query": {
+      "main": [
+        [
+          {
+            "node": "Query Pinecone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Pinecone": {
+      "main": [
+        [
+          {
+            "node": "Format Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Search Results": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Gemini Query Embedding": {
+      "main": [
+        [
+          {
+            "node": "Prepare Pinecone Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-05-17T00:00:00.000Z",
+  "versionId": "pinecone-semantic-search-postgres-template-v1"
+}
