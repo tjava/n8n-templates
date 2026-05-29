@@ -3,19 +3,67 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Pinecone Semantic Search API\n\nPOST a natural-language query to the webhook. The workflow embeds the query with Gemini, searches Pinecone, and returns the matching PostgreSQL row references and metadata.\n\nExample body: { \"query\": \"Why are customer payments failing?\" }",
-        "height": 260,
-        "width": 520,
+        "content": "## 1. Pinecone semantic search API\n\nThis companion workflow exposes a webhook for searching the Pinecone knowledge base created by the indexing workflow. Send a natural-language query, embed it with Gemini, query Pinecone, and return source row metadata for downstream RAG or application logic.",
+        "height": 320,
+        "width": 620,
         "color": 4
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -760,
-        -360
+        -800,
+        -420
       ],
-      "id": "search-note-overview",
-      "name": "Overview"
+      "id": "sticky-search-01-overview",
+      "name": "01 - Semantic search API"
+    },
+    {
+      "parameters": {
+        "content": "## 2. Search configuration\n\nOpen **Search Configuration** before testing. Set:\n\n- `pineconeIndexHost`\n- `pineconeNamespace`\n- `topK`\n- `geminiEmbeddingModel`\n- `geminiOutputDimensionality`\n\nUse the same Gemini dimensionality and Pinecone namespace that were used by the indexing workflow.",
+        "height": 360,
+        "width": 620,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        220
+      ],
+      "id": "sticky-search-02-config",
+      "name": "02 - Configure search settings"
+    },
+    {
+      "parameters": {
+        "content": "## 3. Credentials\n\nAdd credentials to these nodes:\n\n- **Generate Gemini Query Embedding**: HTTP Header Auth with `x-goog-api-key`\n- **Query Pinecone**: HTTP Header Auth with `Api-Key`\n\nThe query embedding uses `RETRIEVAL_QUERY`, while indexed documents use `RETRIEVAL_DOCUMENT` in the main workflow.",
+        "height": 320,
+        "width": 620,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -420
+      ],
+      "id": "sticky-search-03-credentials",
+      "name": "03 - Search credentials"
+    },
+    {
+      "parameters": {
+        "content": "## 4. Returned results\n\nThe response includes each matching vector ID, similarity score, metadata, schema, table, primary key, and primary key value.\n\nExample request body:\n\n`{ \"query\": \"Why are customer payments failing?\", \"topK\": 5 }`\n\nUse the returned metadata to fetch full records from PostgreSQL or to cite sources in a RAG answer.",
+        "height": 360,
+        "width": 680,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        300,
+        220
+      ],
+      "id": "sticky-search-04-response",
+      "name": "04 - Response format"
     },
     {
       "parameters": {

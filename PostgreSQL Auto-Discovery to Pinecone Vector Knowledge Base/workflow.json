@@ -2,70 +2,6 @@
   "name": "PostgreSQL Auto-Discovery to Pinecone Vector Knowledge Base (Gemini)",
   "nodes": [
     {
-      "parameters": {
-        "content": "## PostgreSQL Auto-Discovery to Pinecone\n\nTurns existing PostgreSQL tables into an AI-searchable Pinecone vector knowledge base.\n\nThe workflow discovers schemas, tables, columns, primary keys, timestamp columns, and text-rich fields automatically. Configure the Set node, add credentials, then run manually or on a schedule.",
-        "height": 300,
-        "width": 520,
-        "color": 4
-      },
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        7824,
-        6320
-      ],
-      "id": "c307512b-28db-46a4-bc2b-838ac1dcedb6",
-      "name": "Overview"
-    },
-    {
-      "parameters": {
-        "content": "## Default safety filtering\n\nColumns with names containing password, token, secret, api_key, access_key, refresh_token, reset_token, otp, pin, session, cookie, hash, salt, private_key, or client_secret are excluded before document creation.\n\nUse the excludedColumns field for additional business-specific exclusions.",
-        "height": 300,
-        "width": 520,
-        "color": 5
-      },
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        8592,
-        6304
-      ],
-      "id": "ebb08b55-a486-4921-beed-b99707fe08cd",
-      "name": "Security filtering"
-    },
-    {
-      "parameters": {
-        "content": "## Incremental sync\n\nFor tables with updated_at, modified_at, last_modified, or created_at, only rows newer than the saved per-table timestamp are fetched.\n\nSync state is stored in workflow static data and is updated only after a successful Pinecone upsert batch.",
-        "height": 300,
-        "width": 520,
-        "color": 6
-      },
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        9360,
-        6304
-      ],
-      "id": "ae5755fd-476d-4fff-a88e-7052a1602992",
-      "name": "Incremental sync"
-    },
-    {
-      "parameters": {
-        "content": "## Pinecone records\n\nVector ID: postgres::{schema}::{table}::{primary_key_value}\n\nMetadata includes source, schema, table, primary key name/value, updated_at, text columns, and document columns so RAG systems can trace results back to the original PostgreSQL row.",
-        "height": 300,
-        "width": 520,
-        "color": 3
-      },
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        10112,
-        6304
-      ],
-      "id": "9c597e94-1108-4343-ab1d-797c46e58210",
-      "name": "Vector metadata"
-    },
-    {
       "parameters": {},
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -407,6 +343,101 @@
       ],
       "id": "fea565c7-d4ba-4ba1-b331-ff1d66f64946",
       "name": "Return Sync Summary"
+    },
+    {
+      "parameters": {
+        "content": "## PostgreSQL Auto-Discovery to Pinecone\n\nThis workflow turns existing PostgreSQL data into a Pinecone vector knowledge base for semantic search and RAG. It discovers schemas, tables, primary keys, timestamp columns, and useful text or JSON fields automatically, then converts selected rows into readable embedding documents, creates Gemini embeddings, and upserts vectors with source metadata.\n\nTo set it up, add PostgreSQL, Gemini, and Pinecone credentials, then open **Workflow Configuration** and set your allowed schemas, table filters, Pinecone index host, row limits, and namespace prefix. Run manually first with `geminiSmokeTestMode = true`, `maxRowsPerTable = 1`, and `maxDocumentsPerRun = 1`. After a successful test, turn off smoke test mode and increase limits gradually.\n\nCustomize the workflow by changing allowed/excluded schemas, excluded columns, document size, sync behavior for tables without timestamps, and Pinecone namespace naming.",
+        "height": 720,
+        "width": 368
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        7280,
+        6512
+      ],
+      "typeVersion": 1,
+      "id": "6626293a-bddb-4a93-85aa-ef80ee13b6e5",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Trigger and configuration\n\nStart manually while testing, then enable the schedule when the configuration is proven. The configuration node controls schema filters, row limits, batching, Gemini settings, and Pinecone namespace behavior.",
+        "height": 608,
+        "width": 512,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        7744,
+        6560
+      ],
+      "typeVersion": 1,
+      "id": "1838bbe5-530b-4462-8d02-70fdda5f530e",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Database discovery\n\nThese nodes inspect PostgreSQL metadata and choose indexable tables dynamically. They avoid hard-coded table or column names and skip tables that do not match the configured rules.",
+        "height": 608,
+        "width": 496,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        8304,
+        6560
+      ],
+      "typeVersion": 1,
+      "id": "33b46153-f483-455f-bad2-34f2a1b85775",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Document preparation\n\nRows are converted into readable text documents that preserve business context for embeddings. The batching node limits how many documents are sent to Gemini during tests and larger sync runs.",
+        "height": 608,
+        "width": 752,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        8864,
+        6560
+      ],
+      "typeVersion": 1,
+      "id": "3d6aff7f-7964-4ac6-894b-0fe2025120ce",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Gemini embeddings\n\nThis section sends document batches to Gemini using `RETRIEVAL_DOCUMENT`. Keep smoke test mode on until one small embedding request succeeds, then scale document limits carefully.",
+        "height": 608,
+        "width": 256,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        9664,
+        6560
+      ],
+      "typeVersion": 1,
+      "id": "431fbe85-481a-4715-912d-5d4dd6af54b1",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "## Pinecone upsert\n\nEmbeddings are matched back to their original row metadata, grouped into Pinecone batches, and upserted with stable vector IDs. Metadata keeps each result traceable to schema, table, and primary key.",
+        "height": 608,
+        "width": 528,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        9952,
+        6560
+      ],
+      "typeVersion": 1,
+      "id": "d203133c-5a07-44a6-b87a-fb4ba96e7d9e",
+      "name": "Sticky Note5"
     }
   ],
   "pinData": {},
@@ -573,7 +604,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "afd19cf3-c884-4fe3-8957-662a1c6e0b9e",
+  "versionId": "2a55ca7f-b725-445d-a70f-9946cff4c369",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "aef5f888ece224ac520233a1c77bcaa45ccaea0b72e77e6886ce98319bda9511"
