@@ -1,0 +1,500 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Welcome! Start Here\n\nThis workflow checks for new Jumia orders and instantly notifies you via Telegram and WhatsApp.\n\nBefore activating the workflow:\n\n• Add your Jumia API credentials\n• Configure Telegram credentials\n• Configure WhatsApp Cloud API credentials\n• Create the Data Table\n• Test using Manual Trigger\n• Enable the Schedule Trigger when everything works\n\n\nAuthenticate\n        ↓\nFetch Orders\n        ↓\nNormalize Data\n        ↓\nSkip Existing Orders\n        ↓\nFormat Message\n        ↓\nTelegram\n        ↓\nWhatsApp\n        ↓\nSave Processed Order",
+        "height": 604,
+        "width": 620
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        672
+      ],
+      "id": "89d11b11-1157-45dd-8cb6-dbcfb8002d40",
+      "name": "Sticky 00 Overview"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        800
+      ],
+      "id": "56992fa4-3444-4e6e-a13c-7755905a7bf1",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        1008
+      ],
+      "id": "c168e143-633e-480c-b58f-271a55efd055",
+      "name": "Poll Jumia Orders Every 5 Minutes",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://vendor-api.jumia.com/token",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-www-form-urlencoded"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "client_id",
+              "value": "REPLACE_WITH_JUMIA_CLIENT_ID"
+            },
+            {
+              "name": "grant_type",
+              "value": "refresh_token"
+            },
+            {
+              "name": "refresh_token",
+              "value": "REPLACE_WITH_JUMIA_REFRESH_TOKEN"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        272,
+        896
+      ],
+      "id": "b8054a2f-37cb-41fb-a608-bda33d2db76b",
+      "name": "Get Jumia Access Token",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "https://vendor-api.jumia.com/orders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.access_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        560,
+        896
+      ],
+      "id": "bd32d35b-791f-491e-bf30-f66c4991ba99",
+      "name": "Fetch Recent Jumia Orders",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json;\nconst now = new Date().toISOString();\nconst sellerId = 'REPLACE_WITH_SELLER_ID';\nconst marketplace = 'jumia';\nconst orders = Array.isArray(response.orders) ? response.orders : [];\nfunction valueOrFallback(value, fallback = '') {\n  return value === undefined || value === null || value === '' ? fallback : value;\n}\nfunction toNumber(value) {\n  const number = Number(valueOrFallback(value, 0));\n  return Number.isFinite(number) ? number : 0;\n}\nfunction toBoolean(value) {\n  if (typeof value === 'boolean') return value;\n  if (typeof value === 'string') return value.toLowerCase() === 'true';\n  return Boolean(value);\n}\nfunction buildCustomerName(address = {}) {\n  return [address.firstName, address.lastName].filter(Boolean).join(' ') || 'Unknown customer';\n}\nfunction buildShippingAddress(address = {}) {\n  return [address.address, address.ward, address.city, address.region, address.postalCode, address.countryName].filter(Boolean).join(', ');\n}\nfunction normalizeOrder(order) {\n  const orderId = String(valueOrFallback(order.number, order.id)).trim();\n  if (!orderId) return null;\n  const amount = order.totalAmountLocal || order.totalAmount || {};\n  const country = order.country || {};\n  const shipping = order.shippingAddress || {};\n  return {\n    seller_id: sellerId,\n    marketplace,\n    event_type: 'ORDER_CREATED',\n    received_at: now,\n    order_id: orderId,\n    jumia_order_id: order.id || '',\n    order: {\n      order_id: orderId,\n      jumia_order_id: order.id || '',\n      shop_ids: Array.isArray(order.shopIds) ? order.shopIds.join(', ') : '',\n      date: valueOrFallback(order.createdAt, now),\n      updated_at: valueOrFallback(order.updatedAt, ''),\n      pending_since: valueOrFallback(order.pendingSince, ''),\n      status: valueOrFallback(order.status, 'unknown'),\n      delivery_option: valueOrFallback(order.deliveryOption, ''),\n      total_items: toNumber(order.totalItems),\n      packed_items: toNumber(order.packedItems),\n      is_prepayment: toBoolean(order.isPrepayment),\n      has_multiple_status: toBoolean(order.hasMultipleStatus),\n      has_items_fulfilled_by_jumia: toBoolean(order.hasItemsFulfilledByJumia),\n      customer_name: buildCustomerName(shipping),\n      total: toNumber(amount.value),\n      currency: valueOrFallback(amount.currency, country.currencyCode || 'NGN'),\n      country_code: valueOrFallback(country.code, ''),\n      country_name: valueOrFallback(country.name, ''),\n      shipping_city: valueOrFallback(shipping.city, ''),\n      shipping_region: valueOrFallback(shipping.region, ''),\n      shipping_address: buildShippingAddress(shipping)\n    },\n    raw_order: order\n  };\n}\nreturn orders.map(normalizeOrder).filter(Boolean).map(order => ({ json: order }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        896
+      ],
+      "id": "589c8da7-7498-46c8-ab82-441671739360",
+      "name": "Normalize Orders"
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "jumia_processed_orders",
+          "cachedResultName": "jumia_processed_orders"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_id",
+              "keyValue": "={{ $json.order_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1184,
+        896
+      ],
+      "id": "6c9ed865-a698-495c-ae56-3fe58d521eb8",
+      "name": "Check Order Not Processed"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $json;\nconst order = ctx.order;\nfunction formatMoney(value, currency) {\n  try {\n    return new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(value || 0));\n  } catch (error) {\n    return String(value || 0) + ' ' + String(currency || '').trim();\n  }\n}\nconst message = [\n  'New Jumia Order',\n  '',\n  'Order: ' + order.order_id,\n  'Status: ' + order.status,\n  'Date: ' + order.date,\n  'Pending Since: ' + (order.pending_since || 'Not supplied'),\n  'Delivery: ' + (order.delivery_option || 'Not supplied'),\n  'Customer: ' + order.customer_name,\n  'Total: ' + formatMoney(order.total, order.currency),\n  'Items: ' + order.total_items,\n  'Packed Items: ' + order.packed_items,\n  'Prepayment: ' + (order.is_prepayment ? 'Yes' : 'No'),\n  'Fulfilled by Jumia: ' + (order.has_items_fulfilled_by_jumia ? 'Yes' : 'No'),\n  '',\n  'Shipping City: ' + (order.shipping_city || 'Not supplied'),\n  'Shipping Address: ' + (order.shipping_address || 'Not supplied'),\n  '',\n  'Please prepare this order for fulfillment.'\n].join('\\n');\nreturn [{ json: { ...ctx, notification_message: message, processed_at: new Date().toISOString() } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        896
+      ],
+      "id": "cd234ca8-2436-423e-9ca8-5444be178ece",
+      "name": "Format Notification Message"
+    },
+    {
+      "parameters": {
+        "chatId": "REPLACE_WITH_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.notification_message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1824,
+        896
+      ],
+      "id": "5e2bb57c-25df-46ed-99f1-67123cedbdc5",
+      "name": "Send a text message",
+      "webhookId": "396d12af-c71d-4a1f-9619-ba532992fe3f",
+      "credentials": {
+        "telegramApi": {
+          "id": "gRiG5jlaXE5MntjO",
+          "name": "Telegram Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "REPLACE_WITH_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "REPLACE_WITH_SELLER_WHATSAPP_NUMBER",
+        "textBody": "={{ $(\"Format Notification Message\").item.json.notification_message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        2112,
+        896
+      ],
+      "id": "35a9cca8-72d0-417b-8f0f-a221a697c784",
+      "name": "Send message",
+      "webhookId": "57ba7be5-f62f-4a0a-9c1a-82162a7c5478",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "Gh9ANCrUTqVtc0MI",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "jumia_processed_orders",
+          "cachedResultName": "jumia_processed_orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "seller_id": "={{ $(\"Format Notification Message\").item.json.seller_id }}",
+            "marketplace": "={{ $(\"Format Notification Message\").item.json.marketplace }}",
+            "order_id": "={{ $(\"Format Notification Message\").item.json.order_id }}",
+            "status": "notified",
+            "first_seen": "={{ $(\"Format Notification Message\").item.json.received_at }}",
+            "notified_at": "={{ $(\"Format Notification Message\").item.json.processed_at }}",
+            "raw_payload": "={{ JSON.stringify($(\"Format Notification Message\").item.json.raw_order || {}) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "seller_id",
+              "displayName": "seller_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "removed": false,
+              "readOnly": false
+            },
+            {
+              "id": "marketplace",
+              "displayName": "marketplace",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "removed": false,
+              "readOnly": false
+            },
+            {
+              "id": "order_id",
+              "displayName": "order_id",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "removed": false,
+              "readOnly": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "removed": false,
+              "readOnly": false
+            },
+            {
+              "id": "first_seen",
+              "displayName": "first_seen",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "removed": false,
+              "readOnly": false
+            },
+            {
+              "id": "notified_at",
+              "displayName": "notified_at",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "removed": false,
+              "readOnly": false
+            },
+            {
+              "id": "raw_payload",
+              "displayName": "raw_payload",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "defaultMatch": false,
+              "removed": false,
+              "readOnly": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2400,
+        896
+      ],
+      "id": "2a6f58da-2cfa-4b8e-861d-5a48295f2fd2",
+      "name": "Insert Processed Order"
+    },
+    {
+      "parameters": {
+        "content": "## Polling\n\nThe Schedule Trigger is disabled by default.\n\nAfter configuration:\n\n✓ Enable the trigger\n✓ Adjust the polling interval if needed\n\nDefault interval:\nEvery 5 minutes",
+        "height": 800,
+        "width": 288,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -80,
+        480
+      ],
+      "typeVersion": 1,
+      "id": "2b9c710c-f6bd-4449-a30d-b760067ad737",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Configure Jumia API\n\nReplace the following values:\n\n• REPLACE_WITH_JUMIA_CLIENT_ID\n• REPLACE_WITH_JUMIA_REFRESH_TOKEN\n• REPLACE_WITH_SELLER_ID\n\nThese are used to authenticate against the Jumia Vendor API.",
+        "height": 800,
+        "width": 256,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        224,
+        480
+      ],
+      "typeVersion": 1,
+      "id": "3969fc0c-dac7-4400-8608-d3b72c1d6add",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Duplicate Protection\n\nCreate an n8n Data Table named:\n\njumia_processed_orders\n\nRequired columns:\n\nseller_id\nmarketplace\norder_id\nstatus\nfirst_seen\nnotified_at\nraw_payload\n\nThis prevents duplicate notifications.",
+        "height": 800,
+        "width": 384,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1040,
+        480
+      ],
+      "typeVersion": 1,
+      "id": "777e1bf0-4d7e-4807-a6e7-f717e96b4f47",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Notification Setup\n\nTelegram\n\n• Connect Telegram credentials\n• Replace REPLACE_WITH_TELEGRAM_CHAT_ID\n\nWhatsApp\n\n• Connect Meta Cloud API credentials\n• Replace:\n  - Phone Number ID\n  - Seller WhatsApp Number",
+        "height": 800,
+        "width": 528,
+        "color": "#5D6569"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1760,
+        480
+      ],
+      "typeVersion": 1,
+      "id": "c0fa1db6-d1e5-45b1-b888-5e5b86433b79",
+      "name": "Sticky Note3"
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Jumia Access Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Jumia Orders Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Get Jumia Access Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Jumia Access Token": {
+      "main": [
+        [
+          {
+            "node": "Fetch Recent Jumia Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Recent Jumia Orders": {
+      "main": [
+        [
+          {
+            "node": "Normalize Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Orders": {
+      "main": [
+        [
+          {
+            "node": "Check Order Not Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Order Not Processed": {
+      "main": [
+        [
+          {
+            "node": "Format Notification Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Notification Message": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        [
+          {
+            "node": "Insert Processed Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "aef5f888ece224ac520233a1c77bcaa45ccaea0b72e77e6886ce98319bda9511"
+  }
+}
