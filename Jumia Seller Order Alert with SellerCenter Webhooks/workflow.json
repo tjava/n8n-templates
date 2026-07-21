@@ -3,14 +3,14 @@
     {
       "parameters": {
         "content": "## Welcome! Start Here\n\nThis workflow checks for new Jumia orders and instantly notifies you via Telegram and WhatsApp.\n\nBefore activating the workflow:\n\n• Add your Jumia API credentials\n• Configure Telegram credentials\n• Configure WhatsApp Cloud API credentials\n• Create the Data Table\n• Test using Manual Trigger\n• Enable the Schedule Trigger when everything works\n\n\nAuthenticate\n        ↓\nFetch Orders\n        ↓\nNormalize Data\n        ↓\nSkip Existing Orders\n        ↓\nFormat Message\n        ↓\nTelegram\n        ↓\nWhatsApp\n        ↓\nSave Processed Order",
-        "height": 604,
+        "height": 1020,
         "width": 620
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -720,
-        672
+        -736,
+        256
       ],
       "id": "89d11b11-1157-45dd-8cb6-dbcfb8002d40",
       "name": "Sticky 00 Overview"
@@ -329,14 +329,14 @@
     {
       "parameters": {
         "content": "## Polling\n\nThe Schedule Trigger is disabled by default.\n\nAfter configuration:\n\n✓ Enable the trigger\n✓ Adjust the polling interval if needed\n\nDefault interval:\nEvery 5 minutes",
-        "height": 800,
+        "height": 1024,
         "width": 288,
         "color": "#5D6569"
       },
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         -80,
-        480
+        256
       ],
       "typeVersion": 1,
       "id": "2b9c710c-f6bd-4449-a30d-b760067ad737",
@@ -345,14 +345,14 @@
     {
       "parameters": {
         "content": "## Configure Jumia API\n\nReplace the following values:\n\n• REPLACE_WITH_JUMIA_CLIENT_ID\n• REPLACE_WITH_JUMIA_REFRESH_TOKEN\n• REPLACE_WITH_SELLER_ID\n\nThese are used to authenticate against the Jumia Vendor API.",
-        "height": 800,
+        "height": 1024,
         "width": 256,
         "color": "#5D6569"
       },
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         224,
-        480
+        256
       ],
       "typeVersion": 1,
       "id": "3969fc0c-dac7-4400-8608-d3b72c1d6add",
@@ -361,14 +361,14 @@
     {
       "parameters": {
         "content": "## Duplicate Protection\n\nCreate an n8n Data Table named:\n\njumia_processed_orders\n\nRequired columns:\n\nseller_id\nmarketplace\norder_id\nstatus\nfirst_seen\nnotified_at\nraw_payload\n\nThis prevents duplicate notifications.",
-        "height": 800,
+        "height": 1024,
         "width": 384,
         "color": "#5D6569"
       },
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         1040,
-        480
+        256
       ],
       "typeVersion": 1,
       "id": "777e1bf0-4d7e-4807-a6e7-f717e96b4f47",
@@ -377,14 +377,14 @@
     {
       "parameters": {
         "content": "## Notification Setup\n\nTelegram\n\n• Connect Telegram credentials\n• Replace REPLACE_WITH_TELEGRAM_CHAT_ID\n\nWhatsApp\n\n• Connect Meta Cloud API credentials\n• Replace:\n  - Phone Number ID\n  - Seller WhatsApp Number",
-        "height": 800,
+        "height": 1024,
         "width": 528,
         "color": "#5D6569"
       },
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         1760,
-        480
+        256
       ],
       "typeVersion": 1,
       "id": "c0fa1db6-d1e5-45b1-b888-5e5b86433b79",
